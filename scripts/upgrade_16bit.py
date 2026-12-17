@@ -149,6 +149,10 @@ if "/* Rumi Adventure black / violet theme */" not in html:
         raise SystemExit("Cannot apply black-violet theme: style block missing")
     html = html.replace("</style>", theme_css + "\n</style>", 1)
 
+# The source HTML was copied above before the Android theme was added; sync the final copy.
+html_path.write_text(html, encoding="utf-8")
+shutil.copy2(html_path, android_html)
+
 # Keep Android's installed app shell local-only and harden the embedded WebView.
 android_app = root / "android/app"
 manifest_path = android_app / "src/main/AndroidManifest.xml"
