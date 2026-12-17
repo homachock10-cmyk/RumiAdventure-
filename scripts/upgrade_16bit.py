@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the original Rumi Adventure gameplay/art and apply a restrained 16-bit-style presentation."""
+"""Apply the Rumi Adventure five-act update, pixel presentation, and Android packaging fixes."""
 from pathlib import Path
 import shutil
 
@@ -7,8 +7,8 @@ root = Path("source/RumiAdventure2")
 html_path = root / "index.html"
 html = html_path.read_text(encoding="utf-8")
 
-# Deliberately preserve the original drawHero(), drawEnemy(), bg(), controls,
-# level logic, and rumi-world artwork. Only restyle the presentation.
+# Preserve the original game drawing and controls while updating progression, terrain,
+# menu visibility, and the low-resolution pixel presentation.
 replacements = [
     (
         '#game{display:block;width:100vw;height:100dvh;background:#17102c}',
@@ -57,16 +57,27 @@ for before, after in replacements:
 # Render the canvas at a deliberately lower internal resolution, then upscale with
 # nearest-neighbour filtering. This creates a visible pixel-art presentation instead
 # of merely applying a CSS contrast filter.
-visual_replacements = [
-    ('g.setTransform(D,0,0,D,0,0);g.imageSmoothingEnabled=false;floorY=',
-     'g.setTransform(D*0.4,0,0,D*0.4,0,0);g.imageSmoothingEnabled=false;floorY='),
-    ('c.width=W*D;c.height=H*D;',
-     'c.width=Math.max(1,Math.floor(W*D*0.4));c.height=Math.max(1,Math.floor(H*D*0.4));'),
+# Accept the untouched renderer or the previous 50% pass, then normalize to 40%.
+transform_target = 'g.setTransform(D*0.4,0,0,D*0.4,0,0);g.imageSmoothingEnabled=false;floorY='
+transform_hooks = [
+    'g.setTransform(D,0,0,D,0,0);g.imageSmoothingEnabled=false;floorY=',
+    'g.setTransform(D*0.5,0,0,D*0.5,0,0);g.imageSmoothingEnabled=false;floorY=',
 ]
-for before, after in visual_replacements:
-    if before not in html:
-        raise SystemExit("Required pixel-rendering hook not found: " + before[:90])
-    html = html.replace(before, after, 1)
+if transform_target not in html:
+    found = next((hook for hook in transform_hooks if hook in html), None)
+    if found is None:
+        raise SystemExit('Required pixel-rendering transform hook not found')
+    html = html.replace(found, transform_target, 1)
+size_target = 'c.width=Math.max(1,Math.floor(W*D*0.4));c.height=Math.max(1,Math.floor(H*D*0.4));'
+size_hooks = [
+    'c.width=W*D;c.height=H*D;',
+    'c.width=Math.max(1,Math.floor(W*D*0.5));c.height=Math.max(1,Math.floor(H*D*0.5));',
+]
+if size_target not in html:
+    found = next((hook for hook in size_hooks if hook in html), None)
+    if found is None:
+        raise SystemExit('Required pixel-rendering canvas-size hook not found')
+    html = html.replace(found, size_target, 1)
 
 # Prevent repeated attacks during the level-change banner from incrementing the
 # level several times. This was why Act 2 could be skipped on fast tapping.
@@ -83,9 +94,10 @@ progression_replacements = [
      'function reset(){level=0;over=false;changingLevel=false;'),
 ]
 for before, after in progression_replacements:
-    if before not in html:
+    if before in html:
+        html = html.replace(before, after, 1)
+    elif after not in html:
         raise SystemExit("Required act-progression hook not found: " + before[:100])
-    html = html.replace(before, after, 1)
 
 # Expand the adventure to five acts and give each map a distinct pixel-art terrain.
 gameplay_replacements = [
@@ -103,9 +115,10 @@ gameplay_replacements = [
      'for(const pl of platforms){const soil=["#315b35","#494451","#552b36","#343b50","#263e50"][level];const edge=["#8ac85d","#aaa0b5","#ff8c57","#8997b8","#63d5bd"][level];const fleck=["#b0df72","#777185","#ffb05e","#b5a8d4","#b07bea"][level];g.fillStyle=soil;g.fillRect(pl.x,pl.y,pl.w,pl.h);g.fillStyle=edge;g.fillRect(pl.x,pl.y,pl.w,5);for(let j=0;j<pl.w;j+=24){g.fillStyle="#100c21";g.fillRect(pl.x+j,pl.y+pl.h,3,6);g.fillStyle=fleck;if(level===0){g.fillRect(pl.x+j+5,pl.y-3,3,3);g.fillRect(pl.x+j+9,pl.y-5,2,5)}else if(level===1){g.fillRect(pl.x+j+6,pl.y+8,8,3);g.fillRect(pl.x+j+16,pl.y+12,3,5)}else if(level===2){g.fillRect(pl.x+j+5,pl.y+7,7,3);g.fillRect(pl.x+j+16,pl.y+11,4,5)}else if(level===3){g.fillRect(pl.x+j+7,pl.y+8,3,8);g.fillRect(pl.x+j+14,pl.y+8,3,8)}else{g.fillRect(pl.x+j+6,pl.y+7,4,4);g.fillRect(pl.x+j+15,pl.y+11,5,3)}}}')
 ]
 for before, after in gameplay_replacements:
-    if before not in html:
+    if before in html:
+        html = html.replace(before, after, 1)
+    elif after not in html:
         raise SystemExit("Required gameplay hook not found; refusing partial terrain update: " + before[:90])
-    html = html.replace(before, after, 1)
 
 # Repair a malformed style block found in the supplied source archive.
 if html.count('<style>') == 1 and '</style>' not in html and '</head>' in html:
@@ -121,9 +134,9 @@ shutil.copy2(html_path, android_html)
 
 (root / "BUILD_16BIT.md").write_text(
     "Rumi Adventure — restrained 16-bit-style presentation\n\n"
-    "This build restores the original game drawing and gameplay from the supplied source ZIP. "
-    "The update renders the game canvas at 40% internal resolution and upscales with nearest-neighbour filtering for clearly visible chunky pixel art, changes HUD/buttons to square pixel-era styling, "
-    "and keeps the original Rumi world artwork, controls, enemies, and level logic.\n",
+    "This build preserves the original game art and controls, expands progression to five acts, "
+    "adds five distinct terrain palettes and a final boss, and renders the canvas at 40% internal resolution "
+    "with a pixelated presentation. HUD and controls stay hidden behind the start menu.\n",
     encoding="utf-8"
 )
 print("Restored original gameplay/art and applied restrained 16-bit-style UI.")
@@ -143,15 +156,54 @@ button:active{background:#6d22bd}
 #startGame,#restart{background:#5b16a5;border-color:#e0b5ff;color:#fff}
 #message{color:#f4dcff;text-shadow:0 0 15px #a43cff,3px 3px #08040e}
 #hint{color:#d8baff}
+#hud,#controls,#hint{visibility:hidden}
 """
 if "/* Rumi Adventure black / violet theme */" not in html:
     if "</style>" not in html:
         raise SystemExit("Cannot apply black-violet theme: style block missing")
     html = html.replace("</style>", theme_css + "\n</style>", 1)
+if "#hud,#controls,#hint{visibility:hidden}" not in html:
+    html = html.replace("</style>", "#hud,#controls,#hint{visibility:hidden}\n</style>", 1)
+
+# Keep HUD and touch controls out of the start screen, then reveal them on start.
+start_hook = 'document.getElementById("startGame").addEventListener("click",()=>{intro.style.display="none";reset()});'
+start_fixed = 'document.getElementById("startGame").addEventListener("click",()=>{intro.style.display="none";document.getElementById("hud").style.visibility="visible";document.getElementById("controls").style.visibility="visible";document.getElementById("hint").style.visibility="visible";reset()});'
+if start_fixed not in html:
+    if start_hook not in html:
+        raise SystemExit("Start-menu handler not found; refusing to leave controls hidden")
+    html = html.replace(start_hook, start_fixed, 1)
 
 # The source HTML was copied above before the Android theme was added; sync the final copy.
 html_path.write_text(html, encoding="utf-8")
 shutil.copy2(html_path, android_html)
+
+world_image = root / "assets/rumi-world.png"
+android_assets = root / "android/app/src/main/assets"
+android_world = android_assets / "assets/rumi-world.png"
+if not world_image.is_file():
+    raise SystemExit("Required game image is missing: assets/rumi-world.png")
+android_world.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(world_image, android_world)
+unused_duplicate = android_assets / "rumi-world.png"
+if unused_duplicate.exists() and unused_duplicate.read_bytes() == android_world.read_bytes():
+    unused_duplicate.unlink()
+
+# Keep project documentation aligned with the actual five-act game.
+(root / "README.md").write_text("""# Руми: Клинок демонов — Rumi Adventure
+
+## Состав игры
+- Пять актов и пять земель: Лес теней, Проклятые руины, Огненная пещера, Замок повелителя тьмы и Заражённые земли.
+- Несколько типов демонов; в пятом акте появляется Повелитель демонов.
+- Сенсорное управление: движение, прыжок и атака; также поддерживаются клавиши клавиатуры.
+- Полоса здоровья Руми, индикатор противника, переходы между актами, победа и перезапуск.
+- Локальная офлайн-сборка Android без INTERNET-разрешения.
+
+## Запуск в браузере
+Откройте `index.html`; папка `assets` должна находиться рядом с ним.
+
+## Сборка Android
+Откройте папку `android` в Android Studio или используйте GitHub Actions workflow из основного репозитория.
+""", encoding="utf-8")
 
 # Keep Android's installed app shell local-only and harden the embedded WebView.
 android_app = root / "android/app"
