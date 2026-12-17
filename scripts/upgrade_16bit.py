@@ -185,7 +185,7 @@ if not world_image.is_file():
 android_world.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(world_image, android_world)
 unused_duplicate = android_assets / "rumi-world.png"
-if unused_duplicate.exists() and unused_duplicate.read_bytes() == android_world.read_bytes():
+if unused_duplicate.exists():
     unused_duplicate.unlink()
 
 # Keep project documentation aligned with the actual five-act game.
