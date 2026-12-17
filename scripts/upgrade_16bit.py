@@ -191,6 +191,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
+    private WebView webView;
+
     private static boolean isLocalAsset(Uri uri) {
         return uri != null
             && "file".equalsIgnoreCase(uri.getScheme())
@@ -212,6 +214,7 @@ public class MainActivity extends Activity {
 
         WebView.setWebContentsDebuggingEnabled(false);
         WebView web = new WebView(this);
+        webView = web;
         web.setBackgroundColor(0xFF05030B);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
@@ -255,10 +258,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        WebView web = findViewById(android.R.id.content);
-        if (web instanceof WebView) {
-            ((WebView) web).stopLoading();
-            ((WebView) web).destroy();
+        if (webView != null) {
+            webView.stopLoading();
+            webView.destroy();
+            webView = null;
         }
         super.onDestroy();
     }
