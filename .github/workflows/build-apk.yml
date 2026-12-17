@@ -61,6 +61,33 @@ jobs:
           PY
           for file in /tmp/rumi-script-*.js; do node --check "$file"; done
 
+      - name: Validate Android security and launcher icon
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+          app = Path('source/RumiAdventure2/android/app')
+          manifest = (app / 'src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+          activity = (app / 'src/main/java/com/rumi/adventure/MainActivity.java').read_text(encoding='utf-8')
+          assert 'android.permission.INTERNET' not in manifest, 'Unexpected INTERNET permission'
+          assert 'android:usesCleartextTraffic="false"' in manifest, 'Cleartext traffic must be disabled'
+          assert 'android:allowBackup="false"' in manifest, 'App backup must be disabled'
+          assert 'android:exported="true"' in manifest, 'Launcher activity must be explicit'
+          assert 'setBlockNetworkLoads(true)' in activity, 'WebView network access must be blocked'
+          assert 'setAllowContentAccess(false)' in activity, 'WebView content access must be blocked'
+          assert 'setAllowFileAccessFromFileURLs(false)' in activity, 'File URL access must be restricted'
+          assert 'setAllowUniversalAccessFromFileURLs(false)' in activity, 'Universal file access must be restricted'
+          assert 'setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)' in activity, 'Mixed content must be blocked'
+          assert 'setSafeBrowsingEnabled(true)' in activity, 'Safe Browsing must be enabled on supported Android'
+          assert 'addJavascriptInterface' not in activity, 'Unexpected JavaScript bridge'
+          ET.parse(app / 'src/main/AndroidManifest.xml')
+          ET.parse(app / 'src/main/res/drawable/ic_launcher_foreground.xml')
+          ET.parse(app / 'src/main/res/mipmap-anydpi-v26/ic_launcher.xml')
+          assert '/* Rumi Adventure black / violet theme */' in Path('source/RumiAdventure2/index.html').read_text(encoding='utf-8')
+          print('Android security and custom launcher icon checks passed.')
+          PY
+
       - name: Package updated source ZIP and build script
         run: |
           python3 -m py_compile scripts/upgrade_16bit.py
