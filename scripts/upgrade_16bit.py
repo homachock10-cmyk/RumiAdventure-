@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true); // Required by the offline game engine.
         settings.setDomStorageEnabled(false);
         settings.setDatabaseEnabled(false);
-        settings.setAllowFileAccess(true); // Required for bundled android_asset files.
+        settings.setAllowFileAccess(false); // android_asset resources remain available; arbitrary file access is disabled.
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
