@@ -54,6 +54,39 @@ for before, after in replacements:
         print("Note: style hook not present, skipped:", before[:70])
 
 
+# Render the canvas at a deliberately lower internal resolution, then upscale with
+# nearest-neighbour filtering. This creates a visible pixel-art presentation instead
+# of merely applying a CSS contrast filter.
+visual_replacements = [
+    ('g.setTransform(D,0,0,D,0,0);g.imageSmoothingEnabled=false;floorY=',
+     'g.setTransform(D*0.5,0,0,D*0.5,0,0);g.imageSmoothingEnabled=false;floorY='),
+    ('c.width=W*D;c.height=H*D;',
+     'c.width=Math.max(1,Math.floor(W*D*0.5));c.height=Math.max(1,Math.floor(H*D*0.5));'),
+]
+for before, after in visual_replacements:
+    if before not in html:
+        raise SystemExit("Required pixel-rendering hook not found: " + before[:90])
+    html = html.replace(before, after, 1)
+
+# Prevent repeated attacks during the level-change banner from incrementing the
+# level several times. This was why Act 2 could be skipped on fast tapping.
+progression_replacements = [
+    ('let W,H,D=1,floorY=0,camera=0,t=0,last=0,level=0,over=false,won=false,attackCD=0,shake=0,particles=[],enemies=[],platforms=[],worldW=2600;',
+     'let W,H,D=1,floorY=0,camera=0,t=0,last=0,level=0,over=false,won=false,changingLevel=false,attackCD=0,shake=0,particles=[],enemies=[],platforms=[],worldW=2600;'),
+    ('function attack(){if(over||attackCD>0)return;',
+     'function attack(){if(over||changingLevel||attackCD>0)return;'),
+    ('if(enemies.every(e=>!e.alive)){if(level<4){level++;',
+     'if(enemies.every(e=>!e.alive)){if(level<4){changingLevel=true;level++;'),
+    ('message.style.display="none";setupLevel()}},1300)',
+     'message.style.display="none";setupLevel();changingLevel=false}},1300)'),
+    ('function reset(){level=0;over=false;',
+     'function reset(){level=0;over=false;changingLevel=false;'),
+]
+for before, after in progression_replacements:
+    if before not in html:
+        raise SystemExit("Required act-progression hook not found: " + before[:100])
+    html = html.replace(before, after, 1)
+
 # Expand the adventure to five acts and give each map a distinct pixel-art terrain.
 gameplay_replacements = [
     ('const levelNames=["ЛЕС ТЕНЕЙ","ПРОКЛЯТЫЕ РУИНЫ","ОГНЕННАЯ ПЕЩЕРА","ЗАМОК ПОВЕЛИТЕЛЯ ТЬМЫ"];',
