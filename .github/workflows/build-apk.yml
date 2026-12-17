@@ -61,11 +61,13 @@ jobs:
           PY
           for file in /tmp/rumi-script-*.js; do node --check "$file"; done
 
-      - name: Validate Android security and launcher icon
+      - name: Run gameplay regression tests
+        run: node scripts/test_game.js source/RumiAdventure2/index.html
+
+      - name: Validate Android security, assets and launcher icon
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           import xml.etree.ElementTree as ET
           app = Path('source/RumiAdventure2/android/app')
           manifest = (app / 'src/main/AndroidManifest.xml').read_text(encoding='utf-8')
@@ -84,22 +86,30 @@ jobs:
           ET.parse(app / 'src/main/AndroidManifest.xml')
           ET.parse(app / 'src/main/res/drawable/ic_launcher_foreground.xml')
           ET.parse(app / 'src/main/res/mipmap-anydpi-v26/ic_launcher.xml')
-          assert '/* Rumi Adventure black / violet theme */' in Path('source/RumiAdventure2/index.html').read_text(encoding='utf-8')
-          print('Android security and custom launcher icon checks passed.')
+          root = Path('source/RumiAdventure2')
+          html = (root / 'index.html').read_bytes()
+          android_html = (app / 'src/main/assets/index.html').read_bytes()
+          assert html == android_html, 'Browser and Android game HTML copies differ'
+          assert (app / 'src/main/assets/assets/rumi-world.png').is_file(), 'Android menu image is missing'
+          assert not (app / 'src/main/assets/rumi-world.png').exists(), 'Unused duplicate image is still packaged'
+          assert b'/* Rumi Adventure black / violet theme */' in html
+          print('Android security, synchronized game assets and launcher icon checks passed.')
           PY
 
-      - name: Package updated source ZIP and build script
+      - name: Package updated source ZIP and build scripts
         run: |
           python3 -m py_compile scripts/upgrade_16bit.py
           mkdir -p source/RumiAdventure2/scripts dist
           cp scripts/upgrade_16bit.py source/RumiAdventure2/scripts/upgrade_16bit.py
+          cp scripts/test_game.js source/RumiAdventure2/scripts/test_game.js
           cat > source/RumiAdventure2/BUILD_16BIT.md <<'EOF'
-          Rumi Adventure — 16-bit style build
+          Rumi Adventure — five-act pixel-style build
 
-          The game source is in index.html. Android loads the matching copy from android/app/src/main/assets/index.html.
-          The pixel-art update script is scripts/upgrade_16bit.py.
-          In GitHub Actions, the workflow runs the script before packaging this ZIP and building the APK.
-          To reapply the update from the repository root, run: python3 scripts/upgrade_16bit.py
+          Five acts, five terrain palettes, and a final boss in Act V.
+          The game canvas is rendered at 40% internal resolution for a chunky pixel presentation.
+          HUD and touch controls remain hidden until the player starts the game.
+          Android loads the synchronized index.html from android/app/src/main/assets/.
+          Gameplay regression tests: node scripts/test_game.js index.html
           EOF
           cd source
           zip -qr ../dist/RumiAdventure-Updated-16bit.zip RumiAdventure2
