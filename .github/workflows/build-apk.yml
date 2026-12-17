@@ -27,12 +27,17 @@ jobs:
 
       - name: Inspect and extract game project
         run: |
-         echo "=== FILES IN ZIP ==="
+         echo "=== INSPECT DOWNLOADED ARTIFACT ==="
          test -f RumiAdventure-Updated-16bit-Source-ZIP.zip
          unzip -t RumiAdventure-Updated-16bit-Source-ZIP.zip
-         unzip -l RumiAdventure-Updated-16bit-Source-ZIP.zip
-         echo "=== EXTRACT ZIP ==="
-         unzip -o RumiAdventure-Updated-16bit-Source-ZIP.zip -d source
+         mkdir -p archive source
+         unzip -o RumiAdventure-Updated-16bit-Source-ZIP.zip -d archive
+         echo "=== INSPECT INNER SOURCE ZIP ==="
+         test -f archive/RumiAdventure-Updated-16bit.zip
+         unzip -t archive/RumiAdventure-Updated-16bit.zip
+         unzip -l archive/RumiAdventure-Updated-16bit.zip
+         echo "=== EXTRACT GAME PROJECT ==="
+         unzip -o archive/RumiAdventure-Updated-16bit.zip -d source
          echo "=== EXTRACTED FILES ==="
          find source -maxdepth 4 -type f | head -200
          echo "=== GAME HTML ==="
