@@ -53,6 +53,12 @@ for before, after in replacements:
     else:
         print("Note: style hook not present, skipped:", before[:70])
 
+# Repair a malformed style block found in the supplied source archive.
+if html.count('<style>') == 1 and '</style>' not in html and '</head>' in html:
+    html = html.replace('</head>', '</style>\n</head>', 1)
+if html.count('<style>') != html.count('</style>'):
+    raise SystemExit('HTML validation failed: unbalanced style tags')
+
 # Preserve all existing gameplay functions and assets; sync the HTML used by Android.
 html_path.write_text(html, encoding="utf-8")
 android_html = root / "android/app/src/main/assets/index.html"
