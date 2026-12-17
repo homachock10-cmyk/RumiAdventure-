@@ -78,6 +78,7 @@ jobs:
           assert 'android:exported="true"' in manifest, 'Launcher activity must be explicit'
           assert 'setBlockNetworkLoads(true)' in activity, 'WebView network access must be blocked'
           assert 'setAllowContentAccess(false)' in activity, 'WebView content access must be blocked'
+          assert 'setAllowFileAccess(false)' in activity, 'General WebView file access must be disabled'
           assert 'setAllowFileAccessFromFileURLs(false)' in activity, 'File URL access must be restricted'
           assert 'setAllowUniversalAccessFromFileURLs(false)' in activity, 'Universal file access must be restricted'
           assert 'setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)' in activity, 'Mixed content must be blocked'
