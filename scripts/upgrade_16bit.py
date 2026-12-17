@@ -75,7 +75,7 @@ progression_replacements = [
      'let W,H,D=1,floorY=0,camera=0,t=0,last=0,level=0,over=false,won=false,changingLevel=false,attackCD=0,shake=0,particles=[],enemies=[],platforms=[],worldW=2600;'),
     ('function attack(){if(over||attackCD>0)return;',
      'function attack(){if(over||changingLevel||attackCD>0)return;'),
-    ('if(enemies.every(e=>!e.alive)){if(level<4){changingLevel=true;level++;',
+    ('if(enemies.every(e=>!e.alive)){if(level<3){level++;',
      'if(enemies.every(e=>!e.alive)){if(level<4){changingLevel=true;level++;'),
     ('message.style.display="none";setupLevel()}},1300)',
      'message.style.display="none";setupLevel();changingLevel=false}},1300)'),
