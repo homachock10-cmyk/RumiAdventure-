@@ -157,6 +157,8 @@ button:active{background:#6d22bd}
 #message{color:#f4dcff;text-shadow:0 0 15px #a43cff,3px 3px #08040e}
 #hint{color:#d8baff}
 #hud,#controls,#hint{visibility:hidden}
+#intro{overflow:hidden}
+#intro img{transform:scale(1.6)}
 """
 if "/* Rumi Adventure black / violet theme */" not in html:
     if "</style>" not in html:
@@ -164,6 +166,8 @@ if "/* Rumi Adventure black / violet theme */" not in html:
     html = html.replace("</style>", theme_css + "\n</style>", 1)
 if "#hud,#controls,#hint{visibility:hidden}" not in html:
     html = html.replace("</style>", "#hud,#controls,#hint{visibility:hidden}\n</style>", 1)
+if "#intro img{transform:scale(1.6)}" not in html:
+    html = html.replace("</style>", "#intro{overflow:hidden}\n#intro img{transform:scale(1.6)}\n</style>", 1)
 
 # Keep HUD and touch controls out of the start screen, then reveal them on start.
 start_hook = 'document.getElementById("startGame").addEventListener("click",()=>{intro.style.display="none";reset()});'
