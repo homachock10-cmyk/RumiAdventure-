@@ -6,7 +6,7 @@ const vm = require('vm');
 const assert = require('assert');
 const path = process.argv[2] || 'index.html';
 const html = fs.readFileSync(path, 'utf8');
-const scriptMatch = html.match(/<script[^>]*>([\s\\S]*?)<\/script>/i);
+const scriptMatch = html.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
 assert(scriptMatch, 'Inline game script is missing');
 let script = scriptMatch[1];
 
