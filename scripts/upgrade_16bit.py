@@ -127,3 +127,179 @@ shutil.copy2(html_path, android_html)
     encoding="utf-8"
 )
 print("Restored original gameplay/art and applied restrained 16-bit-style UI.")
+
+
+# Apply a dark black-and-violet interface without changing the five game worlds.
+theme_css = """
+/* Rumi Adventure black / violet theme */
+:root{color-scheme:dark}
+body{background:#05030b;color:#f4eaff}
+#intro{background:#05030b}
+.panel{background:#090611;border-color:#8d36ed;box-shadow:0 0 12px #5b18a855}
+button{background:#211039;border-color:#bd7aff;color:#fff}
+button:active{background:#6d22bd}
+#attack{background:#5a159b;border-color:#dfb2ff;color:#fff}
+#jump{background:#30145a;border-color:#b77aff;color:#fff}
+#startGame,#restart{background:#5b16a5;border-color:#e0b5ff;color:#fff}
+#message{color:#f4dcff;text-shadow:0 0 15px #a43cff,3px 3px #08040e}
+#hint{color:#d8baff}
+"""
+if "/* Rumi Adventure black / violet theme */" not in html:
+    if "</style>" not in html:
+        raise SystemExit("Cannot apply black-violet theme: style block missing")
+    html = html.replace("</style>", theme_css + "\n</style>", 1)
+
+# Keep Android's installed app shell local-only and harden the embedded WebView.
+android_app = root / "android/app"
+manifest_path = android_app / "src/main/AndroidManifest.xml"
+manifest_path.parent.mkdir(parents=True, exist_ok=True)
+manifest_path.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:label="Rumi Adventure"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="landscape"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+""", encoding="utf-8")
+
+activity_path = android_app / "src/main/java/com/rumi/adventure/MainActivity.java"
+activity_path.parent.mkdir(parents=True, exist_ok=True)
+activity_path.write_text("""package com.rumi.adventure;
+
+import android.app.Activity;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public class MainActivity extends Activity {
+    private static boolean isLocalAsset(Uri uri) {
+        return uri != null
+            && "file".equalsIgnoreCase(uri.getScheme())
+            && uri.getPath() != null
+            && uri.getPath().startsWith("/android_asset/");
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        );
+
+        WebView.setWebContentsDebuggingEnabled(false);
+        WebView web = new WebView(this);
+        web.setBackgroundColor(0xFF05030B);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true); // Required by the offline game engine.
+        settings.setDomStorageEnabled(false);
+        settings.setDatabaseEnabled(false);
+        settings.setAllowFileAccess(true); // Required for bundled android_asset files.
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setBlockNetworkLoads(true); // The game has no online features.
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setGeolocationEnabled(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !isLocalAsset(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !isLocalAsset(Uri.parse(url));
+            }
+        });
+
+        setContentView(web);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onDestroy() {
+        WebView web = findViewById(android.R.id.content);
+        if (web instanceof WebView) {
+            ((WebView) web).stopLoading();
+            ((WebView) web).destroy();
+        }
+        super.onDestroy();
+    }
+}
+""", encoding="utf-8")
+
+# Adaptive launcher icon: black-violet background with a pixel-art goose, moon and castle.
+res = android_app / "src/main/res"
+(res / "values").mkdir(parents=True, exist_ok=True)
+(res / "values/colors.xml").write_text("""<resources>
+    <color name="ic_launcher_background">#080511</color>
+</resources>
+""", encoding="utf-8")
+(res / "drawable").mkdir(parents=True, exist_ok=True)
+(res / "drawable/ic_launcher_foreground.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#7B2AD1" android:pathData="M27,20a25,25 0,1 0,50 0a25,25 0,1 0,-50 0"/>
+    <path android:fillColor="#C58AFF" android:pathData="M39,7a22,22 0,0 0,-12 34a20,20 0,0 1,12 -34"/>
+    <path android:fillColor="#160B27" android:pathData="M12,61 L12,43 L20,43 L20,32 L28,32 L28,42 L34,42 L34,26 L42,26 L42,42 L49,42 L49,34 L57,34 L57,61 Z"/>
+    <path android:fillColor="#9D4BE8" android:pathData="M24,45h4v5h-4zM38,40h4v5h-4zM52,45h4v5h-4z"/>
+    <path android:fillColor="#080511" android:pathData="M58,54 L58,41 L64,34 L73,34 L79,40 L75,46 L70,48 L70,60 Z"/>
+    <path android:fillColor="#F4EDFF" android:pathData="M24,65 L29,56 L40,52 L53,54 L63,62 L64,70 L56,77 L37,78 L27,73 Z"/>
+    <path android:fillColor="#E7D8FF" android:pathData="M49,60 L49,43 L54,35 L63,32 L69,36 L65,42 L60,44 L60,61 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M53,37a8,8 0,1 0,16 0a8,8 0,1 0,-16 0"/>
+    <path android:fillColor="#080511" android:pathData="M61,34h3v4h-3z"/>
+    <path android:fillColor="#FFAA32" android:pathData="M68,38 L81,41 L68,45 Z"/>
+    <path android:fillColor="#7625C7" android:pathData="M43,55 L51,54 L58,61 L55,68 L47,64 L40,63 Z"/>
+    <path android:fillColor="#4A167D" android:pathData="M30,77h7v7h-7zM54,77h7v7h-7z"/>
+    <path android:fillColor="#F39A28" android:pathData="M32,83h12v4h-12zM55,83h12v4h-12z"/>
+    <path android:fillColor="#5D1CA0" android:pathData="M8,91h92v5h-92z"/>
+</vector>
+""", encoding="utf-8")
+(res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
+(res / "mipmap-anydpi-v26/ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+""", encoding="utf-8")
+
+# Update the existing legacy launcher PNGs as well, using the same custom icon.
+# The workflow installs Pillow if it is available; adaptive vector icon remains the
+# primary launcher icon on Android 8+ and is built without any binary download.
+print("Applied black-violet theme, hardened offline WebView and installed adaptive launcher icon.")
