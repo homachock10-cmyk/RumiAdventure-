@@ -28,9 +28,11 @@ jobs:
       - name: Inspect and extract game project
         run: |
          echo "=== FILES IN ZIP ==="
-         unzip -l RumiAdventure-Updated-16bit.zip
+         test -f RumiAdventure-Updated-16bit-Source-ZIP.zip
+         unzip -t RumiAdventure-Updated-16bit-Source-ZIP.zip
+         unzip -l RumiAdventure-Updated-16bit-Source-ZIP.zip
          echo "=== EXTRACT ZIP ==="
-         unzip -o RumiAdventure-Updated-16bit.zip -d source
+         unzip -o RumiAdventure-Updated-16bit-Source-ZIP.zip -d source
          echo "=== EXTRACTED FILES ==="
          find source -maxdepth 4 -type f | head -200
          echo "=== GAME HTML ==="
@@ -38,6 +40,21 @@ jobs:
 
       - name: Apply first 16-bit upgrade
         run: python3 scripts/upgrade_16bit.py
+
+      - name: Validate HTML and JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('source/RumiAdventure2/index.html').read_text(encoding='utf-8')
+          assert html.count('<style>') == html.count('</style>') == 1, 'HTML style block is not closed correctly'
+          scripts = re.findall(r'<script[^>]*>(.*?)</script>', html, re.S | re.I)
+          assert scripts, 'No inline JavaScript found'
+          for i, script in enumerate(scripts):
+              Path(f'/tmp/rumi-script-{i}.js').write_text(script, encoding='utf-8')
+          print('HTML structure checks passed; inline scripts:', len(scripts))
+          PY
+          for file in /tmp/rumi-script-*.js; do node --check "$file"; done
 
       - name: Package updated source ZIP and build script
         run: |
