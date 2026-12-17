@@ -59,9 +59,9 @@ for before, after in replacements:
 # of merely applying a CSS contrast filter.
 visual_replacements = [
     ('g.setTransform(D,0,0,D,0,0);g.imageSmoothingEnabled=false;floorY=',
-     'g.setTransform(D*0.5,0,0,D*0.5,0,0);g.imageSmoothingEnabled=false;floorY='),
+     'g.setTransform(D*0.4,0,0,D*0.4,0,0);g.imageSmoothingEnabled=false;floorY='),
     ('c.width=W*D;c.height=H*D;',
-     'c.width=Math.max(1,Math.floor(W*D*0.5));c.height=Math.max(1,Math.floor(H*D*0.5));'),
+     'c.width=Math.max(1,Math.floor(W*D*0.4));c.height=Math.max(1,Math.floor(H*D*0.4));'),
 ]
 for before, after in visual_replacements:
     if before not in html:
@@ -122,7 +122,7 @@ shutil.copy2(html_path, android_html)
 (root / "BUILD_16BIT.md").write_text(
     "Rumi Adventure — restrained 16-bit-style presentation\n\n"
     "This build restores the original game drawing and gameplay from the supplied source ZIP. "
-    "The update changes the HUD/buttons to square pixel-era styling, applies crisp image rendering, "
+    "The update renders the game canvas at 40% internal resolution and upscales with nearest-neighbour filtering for clearly visible chunky pixel art, changes HUD/buttons to square pixel-era styling, "
     "and keeps the original Rumi world artwork, controls, enemies, and level logic.\n",
     encoding="utf-8"
 )
